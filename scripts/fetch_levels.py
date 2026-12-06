@@ -82,10 +82,26 @@ def get_latest(conn):
     return None
 
 
-def aggregate(conn, hours):
-    """Return aggregated data for the last `hours` hours."""
-    now_local = datetime.now(PARIS_TZ).replace(tzinfo=None)
-    cutoff = (now_local - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%S")
+def latest_timestamp(conn):
+    """Return the most recent measurement timestamp (naive Paris time) or None."""
+    row = conn.execute("SELECT MAX(ts) FROM measurements").fetchone()
+    if not row or not row[0]:
+        return None
+    return datetime.strptime(row[0], "%Y-%m-%dT%H:%M:%S")
+
+
+def aggregate(conn, hours, reference=None):
+    """Return data for the `hours` window ending at the most recent measurement.
+
+    Anchoring the window on the latest available data (instead of the wall
+    clock) keeps the chart populated even when the upstream source is late or
+    temporarily offline, instead of returning an empty series.
+    """
+    if reference is None:
+        reference = latest_timestamp(conn)
+    if reference is None:
+        reference = datetime.now(PARIS_TZ).replace(tzinfo=None)
+    cutoff = (reference - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%S")
     rows = conn.execute(
         "SELECT ts, value FROM measurements WHERE ts >= ? ORDER BY ts ASC",
         (cutoff,),
@@ -112,8 +128,12 @@ def export_json(conn):
         "365d": 1440,
     }
 
+    reference = latest_timestamp(conn)
+    if reference is None:
+        reference = datetime.now(PARIS_TZ).replace(tzinfo=None)
+
     for name, hours in periods.items():
-        rows = aggregate(conn, hours)
+        rows = aggregate(conn, hours, reference=reference)
         bucket = bucket_minutes[name]
         # Aggregate into buckets
         buckets = {}
@@ -146,8 +166,17 @@ def export_json(conn):
         with open(out_path, "w") as f:
             json.dump({"period": name, "points": data_points}, f, indent=2)
 
-    # Latest
+    # Latest + freshness metadata so the dashboard can warn when the source is late.
     latest = get_latest(conn)
+    if latest:
+        try:
+            last_dt = datetime.strptime(latest["ts"], "%Y-%m-%dT%H:%M:%S")
+            now_local = datetime.now(PARIS_TZ).replace(tzinfo=None)
+            age_hours = round((now_local - last_dt).total_seconds() / 3600, 1)
+        except Exception:
+            age_hours = None
+        latest["age_hours"] = age_hours
+        latest["stale"] = age_hours is not None and age_hours > 3
     with open(os.path.join(EXPORT_DIR, "latest.json"), "w") as f:
         json.dump(latest or {}, f, indent=2)
 

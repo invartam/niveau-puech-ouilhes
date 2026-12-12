@@ -239,7 +239,7 @@ def send_email(value, ts, high, low):
         body += f"⚠️ Le niveau a dépassé le seuil haut de {config.THRESHOLD_HIGH} mNGF.\n"
     if low:
         body += f"⚠️ Le niveau est descendu sous le seuil bas de {config.THRESHOLD_LOW} mNGF.\n"
-    body += f"\nConsultez le dashboard : https://<user>.github.io/niveau-puech-ouilhes/\n"
+    body += f"\nConsultez le dashboard : https://blog.benjy.lu/niveau-puech-ouilhes/\n"
     msg.set_content(body)
 
     try:

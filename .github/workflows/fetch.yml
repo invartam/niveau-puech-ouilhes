@@ -15,6 +15,11 @@ permissions:
   pages: write
   id-token: write
 
+# Serialize with the Pages workflow (same group) to avoid concurrent deployments.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -31,8 +36,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: data/levels.db
-          key: levels-db-${{ github.ref }}
+          # Unique key per run so the cache is saved again with new measurements.
+          key: levels-db-${{ github.ref }}-${{ github.run_id }}
           restore-keys: |
+            levels-db-${{ github.ref }}-
             levels-db-
 
       - name: Run fetch script
@@ -54,7 +61,19 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Update water level data"
-            git push
+            for attempt in 1 2 3; do
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+                echo "Pushed on attempt ${attempt}"
+                break
+              fi
+              if [ "${attempt}" -eq 3 ]; then
+                echo "Push failed after 3 attempts" >&2
+                exit 1
+              fi
+              echo "Push failed (attempt ${attempt}), rebasing on origin/${GITHUB_REF_NAME}"
+              git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+              sleep $((attempt * 2))
+            done
           fi
 
       - name: Setup Pages

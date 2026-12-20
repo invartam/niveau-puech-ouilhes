@@ -61,15 +61,14 @@ def store_points(conn, points):
     inserted = 0
     for ts, value, unit in points:
         try:
-            conn.execute(
+            cur = conn.execute(
                 "INSERT OR IGNORE INTO measurements (ts, value, unit) VALUES (?, ?, ?)",
                 (ts, value, unit),
             )
-            inserted += conn.total_changes  # approximate
+            inserted += cur.rowcount
         except Exception:
             pass
     conn.commit()
-    # Count actual new
     return inserted
 
 
@@ -208,7 +207,9 @@ def check_alerts(conn):
     send_low = new_low and not low_alerted
 
     if send_high or send_low:
-        send_email(value, ts, send_high, send_low)
+        if not send_email(value, ts, send_high, send_low):
+            print("Alert delivery failed; keeping previous state to retry on next run.")
+            return
 
     # Update state
     state["high"] = new_high
@@ -227,7 +228,7 @@ def send_email(value, ts, high, low):
 
     if not config.SMTP_HOST or not config.SMTP_USER or not config.ALERT_EMAIL:
         print("Email not configured, skipping alert.")
-        return
+        return True
 
     msg = EmailMessage()
     msg["Subject"] = f"Alerte niveau d'eau Puech des Ouilhes - {value} mNGF"
@@ -248,8 +249,10 @@ def send_email(value, ts, high, low):
             server.login(config.SMTP_USER, config.SMTP_PASS)
             server.send_message(msg)
         print("Alert email sent.")
+        return True
     except Exception as e:
         print(f"Failed to send email: {e}")
+        return False
 
 
 def main():

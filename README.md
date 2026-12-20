@@ -40,7 +40,7 @@ Définissez les variables d'environnement :
 
 ## GitHub Actions
 
-- **fetch.yml** : exécution toutes les heures, commit des données, envoi d'email si alerte
+- **fetch.yml** : exécution toutes les 30 minutes (cron GitHub + déclencheur externe), commit des données, envoi d'email si alerte
 - **pages.yml** : déploiement du dashboard sur GitHub Pages
 
 ### Secrets requis

@@ -1,7 +1,7 @@
 {
-  "ts": "2026-12-24T05:00:00",
-  "value": 500.43,
+  "ts": "2026-12-24T05:20:00",
+  "value": 500.45,
   "unit": "mNGF",
-  "age_hours": 0.0,
+  "age_hours": 0.2,
   "stale": false
 }

@@ -1,7 +1,7 @@
 {
-  "ts": "2026-12-28T09:20:00",
-  "value": 502.05,
+  "ts": "2026-12-28T10:00:00",
+  "value": 502.04,
   "unit": "mNGF",
-  "age_hours": 0.3,
+  "age_hours": 0.0,
   "stale": false
 }
